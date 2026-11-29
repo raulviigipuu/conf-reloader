@@ -10,6 +10,7 @@ import ee.viigipuu.confreloader.config.ConfigOps;
 
 public class App {
 
+    public static final String WATCHER_THREAD_NAME = "conf-reloader-watcher";
     private static final Logger LOG = LoggerFactory.getLogger(App.class);
 
     public static void main(String[] args) {
@@ -24,6 +25,6 @@ public class App {
         }
         Path confPath = ConfigOps.getConfPath(args);
         ConfigChangeListener confChangeListener = new ConfigChangeListener(confPath);
-        new Thread(confChangeListener).start();
+        new Thread(confChangeListener, WATCHER_THREAD_NAME).start();
     }
 }

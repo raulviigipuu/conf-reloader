@@ -1,8 +1,8 @@
 package ee.viigipuu.confreloader.config;
 
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 
@@ -18,19 +18,16 @@ public class AppConfig {
 	public static final String DEFAULT_CONF_LOCATION = "src/main/resources/config.properties";
 
 	private static final AppConfig INSTANCE = new AppConfig();
-	private static final Properties CONFIGURATION = new Properties();
 	private static final Logger LOG = LoggerFactory.getLogger(AppConfig.class);
+
+	private volatile Properties configuration = new Properties();
 
 	// Singleton
 	private AppConfig() {
 	}
 
-	public static final AppConfig getInstance() {
+	public static AppConfig getInstance() {
 		return INSTANCE;
-	}
-
-	private static final Properties getConfiguration() {
-		return CONFIGURATION;
 	}
 
 	/**
@@ -38,18 +35,17 @@ public class AppConfig {
 	 * 
 	 * @param filePath - configuration file path
 	 */
-	public void initialize(final Path filePath) {
-
-		InputStream inStream = null;
-		try {
-			inStream = new FileInputStream(filePath.toFile());
-			CONFIGURATION.load(inStream);
+	public synchronized void initialize(final Path filePath) {
+		Properties updated = new Properties();
+		try (InputStream inStream = Files.newInputStream(filePath)) {
+			updated.load(inStream);
+			this.configuration = updated;
 		} catch (IOException ioe) {
-			LOG.error(ioe.toString());
+			LOG.error("Failed to load configuration from {}", filePath, ioe);
 		}
 	}
 
 	public String getValue(final String key) {
-		return (String) getConfiguration().getProperty(key);
+		return configuration.getProperty(key);
 	}
 }

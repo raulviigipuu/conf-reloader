@@ -13,67 +13,66 @@ import org.slf4j.LoggerFactory;
 
 public class ConfigChangeListener implements Runnable {
 
-	private String configFileName = null;
-	private Path filePath = null;
+	private final Path filePath;
+	private String configFileName;
 
-	private static final Logger LOG = LoggerFactory.getLogger(AppConfig.class);
+	private static final Logger LOG = LoggerFactory.getLogger(ConfigChangeListener.class);
 
 	public ConfigChangeListener(Path filePath) {
-
-		this.filePath = filePath;
+		this.filePath = filePath.toAbsolutePath().normalize();
 	}
 
 	@Override
 	public void run() {
-
 		register(this.filePath);
 	}
 
-	private void register(Path filePath) {
+	private void register(Path targetPath) {
+		Path fileName = targetPath.getFileName();
+		if (fileName == null || targetPath.getParent() == null) {
+			LOG.error("Invalid configuration file path: {}", targetPath);
+			return;
+		}
+		this.configFileName = fileName.toString();
 
-		this.configFileName = filePath.getFileName().toString();
-
-		confChanged(filePath);
+		confChanged(targetPath);
 		try {
-			startWatcher(filePath);
+			startWatcher(targetPath);
 		} catch (IOException ioe) {
-			LOG.error(ioe.toString());
+			LOG.error("Watcher failed for {}", targetPath, ioe);
 		}
 	}
 
-	private void startWatcher(Path filePath) throws IOException {
+	private void startWatcher(Path targetPath) throws IOException {
+		Path parentDir = targetPath.getParent();
+		try (WatchService watchService = FileSystems.getDefault().newWatchService()) {
+			parentDir.register(watchService, StandardWatchEventKinds.ENTRY_MODIFY);
 
-		WatchService watchService = FileSystems.getDefault().newWatchService();
-		filePath.getParent().register(watchService, StandardWatchEventKinds.ENTRY_MODIFY);
+			while (!Thread.currentThread().isInterrupted()) {
+				try {
+					WatchKey watchKey = watchService.take();
 
-		WatchKey watchKey = null;
-		while (true) {
+					// Prevent receiving two separate ENTRY_MODIFY events: file modified
+					// and timestamp updated. Instead, receive one ENTRY_MODIFY event
+					// with two counts.
+					Thread.sleep(50);
 
-			try {
-				watchKey = watchService.take();
-
-				// Prevent receiving two separate ENTRY_MODIFY events: file modified
-				// and timestamp updated. Instead, receive one ENTRY_MODIFY event
-				// with two counts.
-				Thread.sleep(50);
-
-				for (WatchEvent<?> watchEvent : watchKey.pollEvents()) {
-					if (watchEvent.context().toString().equals(configFileName)) {
-						confChanged(filePath);
+					for (WatchEvent<?> watchEvent : watchKey.pollEvents()) {
+						if (watchEvent.context() instanceof Path changedPath
+								&& changedPath.getFileName().toString().equals(configFileName)) {
+							confChanged(targetPath);
+						}
 					}
-				}
 
-				boolean reset = watchKey.reset();
-				if (!reset) {
-					LOG.warn("Could not reset the watch key!");
+					if (!watchKey.reset()) {
+						LOG.warn("Could not reset the watch key!");
+						break;
+					}
+				} catch (InterruptedException ie) {
+					Thread.currentThread().interrupt();
 					break;
 				}
-			} catch (InterruptedException ie) {
-				LOG.error(ie.toString());
 			}
-		}
-		if (watchService != null) {
-			watchService.close();
 		}
 	}
 

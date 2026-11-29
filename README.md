@@ -1,53 +1,92 @@
 # conf-reloader
-Java conf reloader demo, loading changes from conf file without app restart
 
-## run
+Java 25 demo application that watches a `.properties` configuration file with `WatchService` and reloads changes at runtime without restarting.
 
-First copy conf file:
+## Requirements
 
-    cp src/main/resources/config.properties ./config.properties
+- Java 25+ (Gradle wrapper is included)
 
-Then execute app as described below and try to change the values in conf file.
+## Configuration loading order
 
-### gradle run
+1. Environment variable: `APP_CONF`
+2. Command-line argument: `--conf=<path>`
+3. Default location: `src/main/resources/config.properties`
 
-Env:
+## Run
 
-Linux:
+First copy the sample configuration file:
 
-    export APP_CONF=./config.properties ; ./gradlew run
+```bash
+cp src/main/resources/config.properties ./config.properties
+```
 
-Win CMD:
+Start the application using one of the commands below, then edit `./config.properties` to see configuration reloads logged without restarting.
 
-    set APP_CONF=.\config.properties
-    gradlew.bat run
+### Gradle run
 
-Command line arg:
+Using an environment variable:
 
-    ./gradlew run --args=--conf=./config.properties
+```bash
+# Linux / macOS
+export APP_CONF=./config.properties && ./gradlew run
+```
 
-### jar
+```bat
+:: Windows CMD
+set APP_CONF=.\config.properties
+gradlew.bat run
+```
 
-    ./gradlew jar
+Using a command-line argument:
 
-Env:
+```bash
+./gradlew run --args=--conf=./config.properties
+```
 
-    export APP_CONF=./config.properties ; java -jar build/libs/conf-reloader.jar
+### Fat JAR
 
-Command line arg:
+Build the executable JAR (`build/libs/conf-reloader.jar`):
 
-    java -jar build/libs/conf-reloader.jar --conf=./config.properties
+```bash
+./gradlew jar
+```
 
-### line count
+Run with an environment variable or command-line argument:
 
-    ./gradlew lineCount
+```bash
+export APP_CONF=./config.properties && java -jar build/libs/conf-reloader.jar
+```
 
-### Dependency updates
+```bash
+java -jar build/libs/conf-reloader.jar --conf=./config.properties
+```
 
-    ./gradlew dependencyUpdates
+## Tests & coverage
 
-## configuration loading order
+Run the JUnit test suite and generate the JaCoCo coverage report:
 
- - From environment variable (APP_CONF)
- - From command line argument(--conf)
- - From default location(resources)
+```bash
+./gradlew test
+```
+
+Run the full verification suite (tests + JaCoCo minimum 80% coverage check):
+
+```bash
+./gradlew check
+```
+
+The HTML coverage report is generated at `build/reports/jacoco/test/html/index.html` (and test results at `build/reports/tests/test/index.html`).
+
+## Other Gradle tasks
+
+Count lines of code:
+
+```bash
+./gradlew lineCount
+```
+
+Check for dependency updates:
+
+```bash
+./gradlew dependencyUpdates
+```

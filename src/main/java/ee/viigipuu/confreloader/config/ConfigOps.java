@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,6 +17,9 @@ public class ConfigOps {
 
     private static final Logger LOG = LoggerFactory.getLogger(ConfigOps.class);
 
+    private ConfigOps() {
+    }
+
     /**
      * Searches conf file
      *
@@ -23,11 +27,15 @@ public class ConfigOps {
      * @return - Path to conf location
      */
     public static Path getConfPath(String[] args) {
+        return getConfPath(args, System::getenv);
+    }
+
+    static Path getConfPath(String[] args, Function<String, String> envLookup) {
 
         Path confPath = null;
 
         // First let's check the environment
-        String confEnv = System.getenv(AppConfig.CONF_ENV_VAR);
+        String confEnv = envLookup.apply(AppConfig.CONF_ENV_VAR);
         if (confEnv != null && !confEnv.isEmpty()) {
             confPath = Paths.get(confEnv);
             LOG.debug("Conf found in environment.");
